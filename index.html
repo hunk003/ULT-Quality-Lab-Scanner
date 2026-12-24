@@ -1,1 +1,1252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <!-- PWA & Android Home Screen Meta Tags -->
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ULT Lab Scanner" />
+  <title>ULT Quality Lab Scanner</title>
 
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tesseract.js for in-browser OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+    /* Custom scrollbar for smooth mobile feel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    /* Hide number input arrows for cleaner table editing */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    /* Toast animation */
+    @keyframes slideUpFade {
+      0% { opacity: 0; transform: translate(-50%, 16px); }
+      100% { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-animate {
+      animation: slideUpFade 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top App Bar -->
+  <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md">
+    <div class="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-2.5">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shadow-inner">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10M9 8h6M9 16h6" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold leading-tight tracking-tight">ULT Quality Lab</h1>
+          <p class="text-[11px] text-slate-300 font-medium">L&W Autoline OCR Scanner</p>
+        </div>
+      </div>
+      <span id="headerModeBadge" class="px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-blue-500/20 text-blue-300 border border-blue-400/30">
+        TOP (T)
+      </span>
+    </div>
+  </header>
+
+  <!-- Main Content Area (Bottom Nav padding included) -->
+  <main class="flex-1 w-full max-w-md mx-auto px-3 pt-3 pb-24 space-y-3">
+
+    <!-- ==================== TAB 1: SCANNER ==================== -->
+    <section id="tab-scanner" class="space-y-3">
+
+      <!-- Mode Switcher (Top / Bottom) -->
+      <div class="bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200 grid grid-cols-2 gap-1.5">
+        <button
+          id="btnModeTop"
+          type="button"
+          class="py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 bg-blue-600 text-white shadow-sm"
+        >
+          <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs font-extrabold">T</span>
+          <span>TOP MODE</span>
+        </button>
+        <button
+          id="btnModeBottom"
+          type="button"
+          class="py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 text-slate-600 hover:bg-slate-100"
+        >
+          <span class="w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-extrabold">B</span>
+          <span>BOTTOM MODE</span>
+        </button>
+      </div>
+
+      <!-- Camera & OCR Capture Card -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Camera & OCR Capture</h2>
+          <span id="cameraPermissionBadge" class="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Tesseract.js Ready</span>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <!-- Live Camera Toggle -->
+          <button
+            id="btnStartLiveCamera"
+            type="button"
+            class="py-3 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all shadow-sm"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span>Live Camera</span>
+          </button>
+
+          <!-- File / Native Android Camera Input -->
+          <label
+            for="cameraFileInput"
+            class="cursor-pointer py-3 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all shadow-sm text-center"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Snap / Upload</span>
+          </label>
+          <input id="cameraFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
+        </div>
+
+        <!-- Live Camera Preview Container (hidden by default) -->
+        <div id="liveCameraContainer" class="hidden space-y-2">
+          <div class="relative rounded-xl overflow-hidden bg-black aspect-[4/3] border border-slate-300">
+            <video id="cameraVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+            <div class="absolute inset-x-4 top-1/2 -translate-y-1/2 h-24 border-2 border-dashed border-emerald-400/80 rounded-lg pointer-events-none flex items-end justify-center pb-1">
+              <span class="text-[10px] font-semibold bg-black/60 text-emerald-300 px-2 py-0.5 rounded">Align ABB Autoline Mean Column</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnCaptureFrame" type="button" class="py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm active:scale-[0.98]">
+              Capture & Scan
+            </button>
+            <button id="btnStopCamera" type="button" class="py-2.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold active:scale-[0.98]">
+              Close Camera
+            </button>
+          </div>
+        </div>
+
+        <!-- Hidden canvas for capturing video frames -->
+        <canvas id="captureCanvas" class="hidden"></canvas>
+
+        <!-- Image Preview Thumbnail -->
+        <div id="imagePreviewContainer" class="hidden flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-2">
+          <div class="flex items-center space-x-2.5 overflow-hidden">
+            <img id="imagePreview" src="" alt="Scanned sheet preview" class="w-12 h-12 rounded-lg object-cover border border-slate-300 flex-shrink-0" />
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-slate-700 truncate" id="ocrStatusLabel">Ready to scan</p>
+              <p class="text-[11px] text-slate-500">Tap any Mean cell below to edit</p>
+            </div>
+          </div>
+          <button id="btnClearPreview" type="button" class="p-2 text-slate-400 hover:text-red-500 rounded-lg" title="Remove preview">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- OCR Progress Bar -->
+        <div id="ocrProgressContainer" class="hidden space-y-1.5 bg-blue-50 border border-blue-100 rounded-xl p-2.5">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-blue-800">
+            <span id="ocrProgressText">Initializing OCR engine...</span>
+            <span id="ocrProgressPercent">0%</span>
+          </div>
+          <div class="w-full h-2 bg-blue-200 rounded-full overflow-hidden">
+            <div id="ocrProgressBar" class="h-full bg-blue-600 rounded-full transition-all duration-150" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Report Card: Metadata & Calculation Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <!-- PR & Timestamp Header -->
+        <div class="p-3 bg-slate-50 border-b border-slate-200 grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="inputPR" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">PR Number</label>
+            <input
+              id="inputPR"
+              type="text"
+              placeholder="e.g. 22-DEC-PR-795"
+              class="w-full px-2.5 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label for="inputTimestamp" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Timestamp</label>
+            <input
+              id="inputTimestamp"
+              type="text"
+              placeholder="12/24/26, 12:50 PM"
+              class="w-full px-2.5 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+        </div>
+
+        <!-- Calculation Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                <th class="py-2.5 px-3 text-left font-bold">Param</th>
+                <th class="py-2.5 px-2 text-center font-bold">Mean</th>
+                <th class="py-2.5 px-2 text-center font-bold">Diff</th>
+                <th class="py-2.5 px-3 text-right font-bold">Final</th>
+              </tr>
+            </thead>
+            <tbody id="calcTableBody" class="divide-y divide-slate-100">
+              <!-- Rows injected dynamically by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Spec Legend -->
+        <div class="px-3 py-2 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-500 font-medium">
+          <span>Specs: <strong class="text-slate-700">B</strong> ≥ 88.0</span>
+          <span><strong class="text-slate-700">a</strong>: 2.8–3.3</span>
+          <span><strong class="text-slate-700">b</strong>: -8.0 to -7.0</span>
+          <span class="flex items-center space-x-1">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span>In</span>
+            <span class="inline-block w-2 h-2 rounded-full bg-red-500 ml-1"></span><span>Out</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Action Buttons Row -->
+      <div class="grid grid-cols-3 gap-2">
+        <button
+          id="btnSaveLog"
+          type="button"
+          class="col-span-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-bold shadow-sm flex items-center justify-center space-x-2 transition-all"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          <span>Save to Log</span>
+        </button>
+        <button
+          id="btnCopyTable"
+          type="button"
+          class="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-white text-xs font-bold shadow-sm flex items-center justify-center space-x-1.5 transition-all"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span>Copy</span>
+        </button>
+      </div>
+
+      <!-- Reset Inputs Button -->
+      <button
+        id="btnResetInputs"
+        type="button"
+        class="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-700 transition-colors"
+      >
+        Clear Current Mean Values
+      </button>
+    </section>
+
+    <!-- ==================== TAB 2: DIFF CONFIG ==================== -->
+    <section id="tab-config" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Active Difference Config</h2>
+            <p class="text-xs text-slate-500">Edit Top (T) and Bottom (B) calibration offsets</p>
+          </div>
+          <button id="btnRestoreDefaults" type="button" class="text-[11px] font-bold text-blue-600 hover:underline">
+            Reset Defaults
+          </button>
+        </div>
+
+        <!-- TOP Diff Card -->
+        <div class="rounded-xl border border-blue-200 bg-blue-50/40 p-3 space-y-2.5">
+          <div class="flex items-center space-x-2">
+            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">T</span>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-blue-900">TOP Difference Values</h3>
+          </div>
+          <div id="configTopInputs" class="grid grid-cols-3 gap-2">
+            <!-- Injected by JS -->
+          </div>
+        </div>
+
+        <!-- BOTTOM Diff Card -->
+        <div class="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 space-y-2.5">
+          <div class="flex items-center space-x-2">
+            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">B</span>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-900">BOTTOM Difference Values</h3>
+          </div>
+          <div id="configBottomInputs" class="grid grid-cols-3 gap-2">
+            <!-- Injected by JS -->
+          </div>
+        </div>
+
+        <!-- Scan New Diff Values via Camera -->
+        <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700">Scan Diff from Camera</span>
+            <select id="diffScanTarget" class="text-[11px] font-bold bg-white border border-slate-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="T">Apply to TOP (T)</option>
+              <option value="B">Apply to BOTTOM (B)</option>
+            </select>
+          </div>
+          <label
+            for="diffCameraInput"
+            class="cursor-pointer w-full py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition-all"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Snap / Upload Diff Sheet</span>
+          </label>
+          <input id="diffCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <p id="diffOcrStatus" class="hidden text-[11px] font-semibold text-blue-700 text-center"></p>
+        </div>
+
+        <button
+          id="btnSaveConfig"
+          type="button"
+          class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-sm active:scale-[0.98] transition-all"
+        >
+          Save Difference Config
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HISTORY LOG ==================== -->
+    <section id="tab-history" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Lab History Log</h2>
+          <p class="text-xs text-slate-500"><span id="historyCount">0</span> saved entries</p>
+        </div>
+        <div class="flex items-center space-x-2">
+          <button
+            id="btnExportCSV"
+            type="button"
+            class="py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm active:scale-[0.98]"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>CSV</span>
+          </button>
+          <button
+            id="btnClearHistory"
+            type="button"
+            class="py-2 px-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold"
+            title="Clear History"
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- History List Container -->
+      <div id="historyList" class="space-y-2.5">
+        <!-- Cards injected by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Tab Navigation (Android Style) -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-40 shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
+    <div class="max-w-md mx-auto grid grid-cols-3 h-16">
+      <button type="button" data-tab="scanner" class="nav-tab flex flex-col items-center justify-center space-y-1 text-blue-600 font-bold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span class="text-[11px]">Scanner</span>
+      </button>
+      <button type="button" data-tab="config" class="nav-tab flex flex-col items-center justify-center space-y-1 text-slate-400 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+        <span class="text-[11px]">Diff Config</span>
+      </button>
+      <button type="button" data-tab="history" class="nav-tab flex flex-col items-center justify-center space-y-1 text-slate-400 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+        </svg>
+        <span class="text-[11px]">History</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Toast Notification (replaces alert()) -->
+  <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap toast-animate">
+    Message
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    // =========================================================================
+    // Constants & Default Configuration
+    // =========================================================================
+    const PARAMS = ['B', 'W', 'L', 'a', 'b', 'F'];
+    const PARAM_LABELS = {
+      B: { code: 'B', name: 'R457 C' },
+      W: { code: 'W', name: 'CIE W D65' },
+      L: { code: 'L', name: 'L* C C/2' },
+      a: { code: 'a', name: 'a* C C/2' },
+      b: { code: 'b', name: 'b* C C/2' },
+      F: { code: 'F', name: 'Fluor C' }
+    };
+
+    const DEFAULT_DIFFS = {
+      T: { B: 0.95, W: 3.30, L: -0.08, a: 0.33, b: -0.86, F: 1.13 },
+      B: { B: 1.26, W: 4.62, L: -0.06, a: 0.52, b: -1.19, F: 1.48 }
+    };
+
+    // Pre-loaded history from the user's current session
+    const DEFAULT_HISTORY = [
+      {
+        id: 'seed-1',
+        pr: '22-DEC-PR-794',
+        mode: 'T',
+        timestamp: '12/23/26, 5:34 AM',
+        means: { B: 87.85, W: 128.07, L: 91.29, a: 2.70, b: -6.43, F: 6.49 },
+        diffs: { ...DEFAULT_DIFFS.T }
+      },
+      {
+        id: 'seed-2',
+        pr: 'Bottom',
+        mode: 'B',
+        timestamp: '12/23/26, 5:34 AM',
+        means: { B: 87.77, W: 129.04, L: 91.43, a: 2.76, b: -6.09, F: 7.76 },
+        diffs: { ...DEFAULT_DIFFS.B }
+      },
+      {
+        id: 'seed-3',
+        pr: '22-DEC-PR-793',
+        mode: 'T',
+        timestamp: '12/23/26, 5:02 AM',
+        means: { B: 87.92, W: 128.46, L: 91.26, a: 2.69, b: -6.54, F: 6.51 },
+        diffs: { ...DEFAULT_DIFFS.T }
+      },
+      {
+        id: 'seed-4',
+        pr: 'Bottom',
+        mode: 'B',
+        timestamp: '12/23/26, 6:05 AM',
+        means: { B: 87.71, W: 130.58, L: 91.18, a: 2.92, b: -6.54, F: 7.16 },
+        diffs: { ...DEFAULT_DIFFS.B }
+      },
+      {
+        id: 'seed-5',
+        pr: 'Top',
+        mode: 'T',
+        timestamp: '12/23/26, 6:04 AM',
+        means: { B: 87.77, W: 128.92, L: 91.18, a: 2.74, b: -6.55, F: 6.47 },
+        diffs: { ...DEFAULT_DIFFS.T }
+      }
+    ];
+
+    const STORAGE_KEY_DIFFS = 'ult_lab_diffs_v1';
+    const STORAGE_KEY_HISTORY = 'ult_lab_history_v1';
+
+    // =========================================================================
+    // Application State
+    // =========================================================================
+    let state = {
+      mode: 'T', // 'T' (Top) or 'B' (Bottom)
+      diffs: loadDiffs(),
+      means: { B: '', W: '', L: '', a: '', b: '', F: '' },
+      history: loadHistory(),
+      stream: null
+    };
+
+    // =========================================================================
+    // Storage Helpers
+    // =========================================================================
+    function loadDiffs() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_DIFFS);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.error('Error loading diffs:', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_DIFFS));
+    }
+
+    function saveDiffsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_DIFFS, JSON.stringify(state.diffs));
+      } catch (e) {
+        console.error('Error saving diffs:', e);
+      }
+    }
+
+    function loadHistory() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_HISTORY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.error('Error loading history:', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_HISTORY));
+    }
+
+    function saveHistoryToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(state.history));
+      } catch (e) {
+        console.error('Error saving history:', e);
+      }
+    }
+
+    // =========================================================================
+    // Spec Evaluation Helper
+    // =========================================================================
+    function getSpecClass(param, finalVal) {
+      if (finalVal === null || isNaN(finalVal)) return 'text-slate-400';
+      if (param === 'B') {
+        return finalVal >= 88.0
+          ? 'bg-emerald-100 text-emerald-800'
+          : 'bg-red-100 text-red-800';
+      }
+      if (param === 'a') {
+        return finalVal >= 2.8 && finalVal <= 3.3
+          ? 'bg-emerald-100 text-emerald-800'
+          : 'bg-red-100 text-red-800';
+      }
+      if (param === 'b') {
+        return finalVal >= -8.0 && finalVal <= -7.0
+          ? 'bg-emerald-100 text-emerald-800'
+          : 'bg-red-100 text-red-800';
+      }
+      return 'text-slate-900';
+    }
+
+    function formatNowTimestamp() {
+      const now = new Date();
+      return now.toLocaleString('en-US', {
+        month: 'numeric',
+        day: 'numeric',
+        year: '2-digit',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      });
+    }
+
+    // =========================================================================
+    // Toast Notification
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2500);
+    }
+
+    // =========================================================================
+    // Rendering Functions
+    // =========================================================================
+    function renderModeUI() {
+      const btnTop = document.getElementById('btnModeTop');
+      const btnBot = document.getElementById('btnModeBottom');
+      const badge = document.getElementById('headerModeBadge');
+
+      if (state.mode === 'T') {
+        btnTop.className = 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 bg-blue-600 text-white shadow-sm';
+        btnTop.querySelector('span').className = 'w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs font-extrabold';
+        btnBot.className = 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 text-slate-600 hover:bg-slate-100';
+        btnBot.querySelector('span').className = 'w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-extrabold';
+        badge.textContent = 'TOP (T)';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-blue-500/20 text-blue-300 border border-blue-400/30';
+      } else {
+        btnBot.className = 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 bg-indigo-600 text-white shadow-sm';
+        btnBot.querySelector('span').className = 'w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs font-extrabold';
+        btnTop.className = 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 text-slate-600 hover:bg-slate-100';
+        btnTop.querySelector('span').className = 'w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-extrabold';
+        badge.textContent = 'BOTTOM (B)';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-indigo-500/20 text-indigo-300 border border-indigo-400/30';
+      }
+
+      renderCalcTable();
+    }
+
+    function renderCalcTable() {
+      const tbody = document.getElementById('calcTableBody');
+      tbody.innerHTML = '';
+      const activeDiffs = state.diffs[state.mode];
+
+      PARAMS.forEach((p) => {
+        const meanRaw = state.means[p];
+        const meanNum = parseFloat(meanRaw);
+        const diffNum = parseFloat(activeDiffs[p]);
+        const hasMean = meanRaw !== '' && !isNaN(meanNum);
+        const finalNum = hasMean ? meanNum + diffNum : null;
+        const specClass = getSpecClass(p, finalNum);
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2.5 px-3">
+            <div class="font-extrabold text-slate-900 text-sm">${p}</div>
+            <div class="text-[10px] text-slate-400 font-medium">${PARAM_LABELS[p].name}</div>
+          </td>
+          <td class="py-2 px-2 text-center">
+            <input
+              type="number"
+              step="0.01"
+              inputmode="decimal"
+              data-param="${p}"
+              value="${meanRaw}"
+              placeholder="0.00"
+              class="mean-input w-20 text-center py-1.5 px-1.5 text-sm font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+            />
+          </td>
+          <td class="py-2.5 px-2 text-center font-semibold text-xs text-slate-500">
+            ${diffNum > 0 ? '+' : ''}${diffNum.toFixed(2)}
+          </td>
+          <td class="py-2.5 px-3 text-right">
+            <span id="final-${p}" class="inline-block min-w-[66px] text-center py-1 px-2 rounded-lg font-extrabold text-sm ${specClass}">
+              ${finalNum !== null ? finalNum.toFixed(2) : '--'}
+            </span>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Attach listeners for instant recalculation without losing focus
+      document.querySelectorAll('.mean-input').forEach((input) => {
+        input.addEventListener('input', (e) => {
+          const p = e.target.dataset.param;
+          state.means[p] = e.target.value;
+          updateSingleFinalCell(p);
+        });
+      });
+    }
+
+    function updateSingleFinalCell(p) {
+      const meanRaw = state.means[p];
+      const meanNum = parseFloat(meanRaw);
+      const diffNum = parseFloat(state.diffs[state.mode][p]);
+      const finalEl = document.getElementById(`final-${p}`);
+      if (!finalEl) return;
+
+      if (meanRaw !== '' && !isNaN(meanNum)) {
+        const finalNum = meanNum + diffNum;
+        finalEl.textContent = finalNum.toFixed(2);
+        finalEl.className = `inline-block min-w-[66px] text-center py-1 px-2 rounded-lg font-extrabold text-sm ${getSpecClass(p, finalNum)}`;
+      } else {
+        finalEl.textContent = '--';
+        finalEl.className = 'inline-block min-w-[66px] text-center py-1 px-2 rounded-lg font-extrabold text-sm text-slate-400';
+      }
+    }
+
+    function renderConfigInputs() {
+      const renderGroup = (containerId, modeKey) => {
+        const container = document.getElementById(containerId);
+        container.innerHTML = '';
+        PARAMS.forEach((p) => {
+          const val = state.diffs[modeKey][p];
+          const div = document.createElement('div');
+          div.innerHTML = `
+            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">${p} Diff</label>
+            <input
+              type="number"
+              step="0.01"
+              inputmode="decimal"
+              data-config-mode="${modeKey}"
+              data-config-param="${p}"
+              value="${val}"
+              class="config-input w-full py-2 px-2 text-xs font-bold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-center"
+            />
+          `;
+          container.appendChild(div);
+        });
+      };
+      renderGroup('configTopInputs', 'T');
+      renderGroup('configBottomInputs', 'B');
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      const countEl = document.getElementById('historyCount');
+      countEl.textContent = state.history.length;
+      list.innerHTML = '';
+
+      if (state.history.length === 0) {
+        list.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 text-slate-400 text-xs font-medium">
+            No history entries yet. Save a scan from the Scanner tab!
+          </div>
+        `;
+        return;
+      }
+
+      state.history.forEach((entry) => {
+        const isTop = entry.mode === 'T';
+        const badgeClass = isTop
+          ? 'bg-blue-100 text-blue-800 border-blue-200'
+          : 'bg-indigo-100 text-indigo-800 border-indigo-200';
+
+        const gridCells = PARAMS.map((p) => {
+          const mean = Number(entry.means[p]);
+          const diff = Number(entry.diffs[p]);
+          const fin = mean + diff;
+          const specClass = getSpecClass(p, fin);
+          return `
+            <div class="rounded-lg p-1.5 text-center border border-slate-100 ${specClass.includes('bg-') ? specClass : 'bg-slate-50'}">
+              <div class="text-[10px] font-bold opacity-75">${p}</div>
+              <div class="text-xs font-extrabold">${fin.toFixed(2)}</div>
+              <div class="text-[9px] opacity-70">(${mean.toFixed(2)})</div>
+            </div>
+          `;
+        }).join('');
+
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl p-3 shadow-sm border border-slate-200 space-y-2.5';
+        card.innerHTML = `
+          <div class="flex items-start justify-between">
+            <div>
+              <div class="flex items-center space-x-2">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${badgeClass}">
+                  ${isTop ? 'TOP (T)' : 'BOTTOM (B)'}
+                </span>
+                <span class="text-sm font-bold text-slate-900">${entry.pr || 'Unlabeled'}</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5">${entry.timestamp || ''}</p>
+            </div>
+            <button data-delete-id="${entry.id}" class="btn-delete-entry p-1.5 text-slate-400 hover:text-red-500 rounded-lg" title="Delete entry">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+          <div class="grid grid-cols-6 gap-1">
+            ${gridCells}
+          </div>
+        `;
+        list.appendChild(card);
+      });
+
+      document.querySelectorAll('.btn-delete-entry').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          const id = e.currentTarget.dataset.deleteId;
+          state.history = state.history.filter((item) => item.id !== id);
+          saveHistoryToStorage();
+          renderHistory();
+          showToast('Entry deleted');
+        });
+      });
+    }
+
+    // =========================================================================
+    // Camera Access (Live Video + File Upload)
+    // =========================================================================
+    async function startLiveCamera(isAutoStart = false) {
+      const container = document.getElementById('liveCameraContainer');
+      const video = document.getElementById('cameraVideo');
+      const badge = document.getElementById('cameraPermissionBadge');
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          if (!isAutoStart) showToast('Live camera not supported. Use Snap / Upload.');
+          return;
+        }
+        state.stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        video.srcObject = state.stream;
+        container.classList.remove('hidden');
+        if (badge) {
+          badge.textContent = 'Camera Active';
+          badge.className = 'text-[11px] font-medium text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full';
+        }
+      } catch (err) {
+        // Gracefully handle permission denial or blocked iframe camera access
+        console.warn('Live camera unavailable:', err.name || err.message);
+        if (badge) {
+          badge.textContent = 'Tap Snap / Upload';
+          badge.className = 'text-[11px] font-medium text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full';
+        }
+        if (!isAutoStart) {
+          showToast('Live camera blocked. Opening Snap / Upload instead.');
+          const fileInput = document.getElementById('cameraFileInput');
+          if (fileInput) {
+            fileInput.click();
+          }
+        }
+      }
+    }
+
+    function stopLiveCamera() {
+      const container = document.getElementById('liveCameraContainer');
+      const video = document.getElementById('cameraVideo');
+      const badge = document.getElementById('cameraPermissionBadge');
+      if (state.stream) {
+        state.stream.getTracks().forEach((t) => t.stop());
+        state.stream = null;
+      }
+      video.srcObject = null;
+      container.classList.add('hidden');
+      if (badge) {
+        badge.textContent = 'Tesseract.js Ready';
+        badge.className = 'text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full';
+      }
+    }
+
+    function captureVideoFrame() {
+      const video = document.getElementById('cameraVideo');
+      const canvas = document.getElementById('captureCanvas');
+      if (!video.videoWidth) {
+        showToast('Camera is still loading...');
+        return;
+      }
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      stopLiveCamera();
+      processImageForOCR(dataUrl);
+    }
+
+    // =========================================================================
+    // OCR Scanning (Tesseract.js) & ABB Autoline Text Parser
+    // =========================================================================
+    async function processImageForOCR(imageSource) {
+      const previewContainer = document.getElementById('imagePreviewContainer');
+      const previewImg = document.getElementById('imagePreview');
+      const statusLabel = document.getElementById('ocrStatusLabel');
+      const progressContainer = document.getElementById('ocrProgressContainer');
+      const progressBar = document.getElementById('ocrProgressBar');
+      const progressText = document.getElementById('ocrProgressText');
+      const progressPercent = document.getElementById('ocrProgressPercent');
+
+      previewImg.src = imageSource;
+      previewContainer.classList.remove('hidden');
+      progressContainer.classList.remove('hidden');
+      statusLabel.textContent = 'Scanning image...';
+      progressBar.style.width = '5%';
+      progressPercent.textContent = '5%';
+      progressText.textContent = 'Loading OCR engine...';
+
+      try {
+        const result = await Tesseract.recognize(imageSource, 'eng', {
+          logger: (m) => {
+            if (m.status === 'recognizing text') {
+              const pct = Math.round(m.progress * 100);
+              progressBar.style.width = `${pct}%`;
+              progressPercent.textContent = `${pct}%`;
+              progressText.textContent = 'Reading ABB Autoline text...';
+            }
+          }
+        });
+
+        const rawText = result.data.text || '';
+        const extractedCount = parseABBAutolineText(rawText);
+
+        progressContainer.classList.add('hidden');
+        if (extractedCount > 0) {
+          statusLabel.textContent = `Extracted ${extractedCount}/6 parameters`;
+          showToast(`OCR complete: found ${extractedCount} values`);
+        } else {
+          statusLabel.textContent = 'No values detected. Enter manually.';
+          showToast('Could not detect numbers clearly');
+        }
+      } catch (err) {
+        console.error('OCR Error:', err);
+        progressContainer.classList.add('hidden');
+        statusLabel.textContent = 'OCR failed. Enter manually.';
+        showToast('OCR error occurred');
+      }
+    }
+
+    function parseABBAutolineText(text) {
+      const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+      let foundCount = 0;
+
+      // Helper to extract the Mean value from a line (usually 2nd number if Latest & Mean exist, else 1st)
+      const extractMeanFromLine = (line) => {
+        const nums = line.match(/-?\d+\.\d{1,3}/g);
+        if (!nums || nums.length === 0) return null;
+        if (nums.length >= 2) return nums[1];
+        return nums[0];
+      };
+
+      // Extract PR Code (e.g., 22-DEC-PR-794)
+      const prMatch = text.match(/\b\d{1,2}-[A-Z]{3}-PR-\d+\b/i);
+      if (prMatch) {
+        document.getElementById('inputPR').value = prMatch[0].toUpperCase();
+      }
+
+      // Extract Timestamp (e.g., 12/23/26, 5:34 AM)
+      const tsMatch = text.match(/\d{1,2}\/\d{1,2}\/\d{2,4}[,\s]+\d{1,2}:\d{2}\s*[AP]M/i);
+      if (tsMatch) {
+        document.getElementById('inputTimestamp').value = tsMatch[0];
+      }
+
+      lines.forEach((line) => {
+        const upper = line.toUpperCase();
+        // L* C C/2 -> L
+        if (/\bL\*?\s*C\s*C\/?2/i.test(upper) || (upper.includes('L*') && upper.includes('C/2'))) {
+          const val = extractMeanFromLine(line);
+          if (val !== null) { state.means.L = val; foundCount++; }
+        }
+        // a* C C/2 -> a
+        else if (/\ba\*?\s*C\s*C\/?2/i.test(upper) || (upper.includes('A*') && upper.includes('C/2'))) {
+          const val = extractMeanFromLine(line);
+          if (val !== null) { state.means.a = val; foundCount++; }
+        }
+        // b* C C/2 -> b
+        else if (/\bb\*?\s*C\s*C\/?2/i.test(upper) || (upper.includes('B*') && upper.includes('C/2'))) {
+          const val = extractMeanFromLine(line);
+          if (val !== null) { state.means.b = val; foundCount++; }
+        }
+        // CIE W D65 D65/10 -> W
+        else if (upper.includes('D65') && upper.includes('W')) {
+          const val = extractMeanFromLine(line);
+          if (val !== null) { state.means.W = val; foundCount++; }
+        }
+        // R457 Fluor C -> F
+        else if (upper.includes('FLUOR')) {
+          const val = extractMeanFromLine(line);
+          if (val !== null) { state.means.F = val; foundCount++; }
+        }
+        // R457 C -> B
+        else if (upper.includes('R457') && !upper.includes('FLUOR')) {
+          const val = extractMeanFromLine(line);
+          if (val !== null) { state.means.B = val; foundCount++; }
+        }
+      });
+
+      renderCalcTable();
+      return foundCount;
+    }
+
+    // OCR Scanner specifically for Diff Config values (TOP or BOTTOM)
+    async function processDiffImageForOCR(imageSource, targetMode) {
+      const statusEl = document.getElementById('diffOcrStatus');
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = 'Reading diff values...';
+
+      try {
+        const result = await Tesseract.recognize(imageSource, 'eng', {
+          logger: (m) => {
+            if (m.status === 'recognizing text') {
+              statusEl.textContent = `Scanning diff sheet... ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+
+        const rawText = result.data.text || '';
+        const lines = rawText.split('\n').map((l) => l.trim()).filter(Boolean);
+        let foundCount = 0;
+
+        const parseDiffNum = (line) => {
+          const nums = line.match(/[+-]?\d+\.\d{1,3}/g);
+          if (!nums || nums.length === 0) return null;
+          return parseFloat(nums[nums.length - 1]);
+        };
+
+        lines.forEach((line) => {
+          const upper = line.toUpperCase();
+          if (/\bL\*?\s*C\s*C\/?2/i.test(upper) || /^\s*L\b/i.test(line)) {
+            const v = parseDiffNum(line);
+            if (v !== null && !isNaN(v)) { state.diffs[targetMode].L = v; foundCount++; }
+          } else if (/\ba\*?\s*C\s*C\/?2/i.test(upper) || /^\s*A\b/i.test(line)) {
+            const v = parseDiffNum(line);
+            if (v !== null && !isNaN(v)) { state.diffs[targetMode].a = v; foundCount++; }
+          } else if (/\bb\*?\s*C\s*C\/?2/i.test(upper) || /^\s*B\b(?!\s*OT)/i.test(line)) {
+            // Distinguish b* vs R457 C (B) by label or lowercase 'b'
+            const v = parseDiffNum(line);
+            if (v !== null && !isNaN(v)) {
+              if (line.trim().startsWith('B') && !upper.includes('C/2') && !line.includes('*')) {
+                state.diffs[targetMode].B = v;
+              } else {
+                state.diffs[targetMode].b = v;
+              }
+              foundCount++;
+            }
+          } else if (upper.includes('D65') || /^\s*W\b/i.test(line)) {
+            const v = parseDiffNum(line);
+            if (v !== null && !isNaN(v)) { state.diffs[targetMode].W = v; foundCount++; }
+          } else if (upper.includes('FLUOR') || /^\s*F\b/i.test(line)) {
+            const v = parseDiffNum(line);
+            if (v !== null && !isNaN(v)) { state.diffs[targetMode].F = v; foundCount++; }
+          } else if (upper.includes('R457') && !upper.includes('FLUOR')) {
+            const v = parseDiffNum(line);
+            if (v !== null && !isNaN(v)) { state.diffs[targetMode].B = v; foundCount++; }
+          }
+        });
+
+        renderConfigInputs();
+        if (foundCount > 0) {
+          saveDiffsToStorage();
+          renderCalcTable();
+          statusEl.textContent = `Updated ${foundCount} diff values for ${targetMode === 'T' ? 'TOP' : 'BOTTOM'}.`;
+          showToast(`Scanned ${foundCount} diff values!`);
+        } else {
+          statusEl.textContent = 'No diff values found. Try a clearer photo or edit manually.';
+          showToast('Could not read diff values');
+        }
+      } catch (err) {
+        console.error('Diff OCR Error:', err);
+        statusEl.textContent = 'Scan failed. Please try again.';
+        showToast('Diff OCR error');
+      }
+    }
+
+    // =========================================================================
+    // Copy Table (Clipboard) & CSV Export
+    // =========================================================================
+    function copyFormattedTable() {
+      const pr = document.getElementById('inputPR').value.trim() || (state.mode === 'T' ? 'Top' : 'Bottom');
+      const ts = document.getElementById('inputTimestamp').value.trim() || formatNowTimestamp();
+      const activeDiffs = state.diffs[state.mode];
+
+      let text = `*${state.mode === 'T' ? 'TOP' : 'BOTTOM'} - ${pr}*\n`;
+      text += `Time: ${ts}\n`;
+      text += `Param | Mean | Diff | Final\n`;
+      text += `----------------------------\n`;
+
+      PARAMS.forEach((p) => {
+        const meanNum = parseFloat(state.means[p]);
+        const diffNum = parseFloat(activeDiffs[p]);
+        const hasMean = !isNaN(meanNum);
+        const finStr = hasMean ? (meanNum + diffNum).toFixed(2) : '--';
+        const meanStr = hasMean ? meanNum.toFixed(2) : '--';
+        text += `${p} | ${meanStr} | ${diffNum} | ${finStr}\n`;
+      });
+
+      // Use document.execCommand('copy') for reliable iFrame/WebView compatibility
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Table copied to clipboard!');
+      } catch (e) {
+        showToast('Copy failed');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function exportHistoryCSV() {
+      if (state.history.length === 0) {
+        showToast('No history to export');
+        return;
+      }
+      const headers = ['PR', 'Mode', 'Timestamp'];
+      PARAMS.forEach((p) => headers.push(`${p}_Mean`, `${p}_Diff`, `${p}_Final`));
+
+      const rows = [headers.join(',')];
+      state.history.forEach((entry) => {
+        const row = [
+          `"${(entry.pr || '').replace(/"/g, '""')}"`,
+          entry.mode,
+          `"${(entry.timestamp || '').replace(/"/g, '""')}"`
+        ];
+        PARAMS.forEach((p) => {
+          const m = Number(entry.means[p]);
+          const d = Number(entry.diffs[p]);
+          row.push(m.toFixed(2), d.toFixed(2), (m + d).toFixed(2));
+        });
+        rows.push(row.join(','));
+      });
+
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ULT_Lab_Log_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV exported!');
+    }
+
+    // =========================================================================
+    // Tab Navigation
+    // =========================================================================
+    function switchTab(tabName) {
+      ['scanner', 'config', 'history'].forEach((t) => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'nav-tab flex flex-col items-center justify-center space-y-1 text-blue-600 font-bold'
+          : 'nav-tab flex flex-col items-center justify-center space-y-1 text-slate-400 font-medium';
+      });
+      if (tabName === 'config') renderConfigInputs();
+      if (tabName === 'history') renderHistory();
+    }
+
+    // =========================================================================
+    // Initialization & Event Listeners
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // Set default timestamp
+      document.getElementById('inputTimestamp').value = formatNowTimestamp();
+
+      // Mode Switcher
+      document.getElementById('btnModeTop').addEventListener('click', () => {
+        state.mode = 'T';
+        renderModeUI();
+      });
+      document.getElementById('btnModeBottom').addEventListener('click', () => {
+        state.mode = 'B';
+        renderModeUI();
+      });
+
+      // Camera & File Upload
+      document.getElementById('btnStartLiveCamera').addEventListener('click', () => startLiveCamera(false));
+      document.getElementById('btnStopCamera').addEventListener('click', stopLiveCamera);
+      document.getElementById('btnCaptureFrame').addEventListener('click', captureVideoFrame);
+
+      // Automatically request direct live camera access on load when on HTTPS/localhost
+      if (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+        startLiveCamera(true);
+      }
+
+      document.getElementById('cameraFileInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => processImageForOCR(ev.target.result);
+        reader.readAsDataURL(file);
+        e.target.value = ''; // allow re-selecting same file
+      });
+
+      document.getElementById('btnClearPreview').addEventListener('click', () => {
+        document.getElementById('imagePreviewContainer').classList.add('hidden');
+        document.getElementById('ocrProgressContainer').classList.add('hidden');
+      });
+
+      // Save to History Log
+      document.getElementById('btnSaveLog').addEventListener('click', () => {
+        const entryMeans = {};
+        PARAMS.forEach((p) => {
+          entryMeans[p] = state.means[p] !== '' && !isNaN(parseFloat(state.means[p])) ? parseFloat(state.means[p]) : 0;
+        });
+        const newEntry = {
+          id: 'log-' + Date.now(),
+          pr: document.getElementById('inputPR').value.trim() || (state.mode === 'T' ? 'Top' : 'Bottom'),
+          mode: state.mode,
+          timestamp: document.getElementById('inputTimestamp').value.trim() || formatNowTimestamp(),
+          means: entryMeans,
+          diffs: { ...state.diffs[state.mode] }
+        };
+        state.history.unshift(newEntry);
+        saveHistoryToStorage();
+        showToast('Saved to History Log!');
+      });
+
+      // Copy & Reset
+      document.getElementById('btnCopyTable').addEventListener('click', copyFormattedTable);
+      document.getElementById('btnResetInputs').addEventListener('click', () => {
+        state.means = { B: '', W: '', L: '', a: '', b: '', F: '' };
+        document.getElementById('inputPR').value = '';
+        document.getElementById('inputTimestamp').value = formatNowTimestamp();
+        renderCalcTable();
+        showToast('Inputs cleared');
+      });
+
+      // Config Save & Restore
+      document.getElementById('btnSaveConfig').addEventListener('click', () => {
+        document.querySelectorAll('.config-input').forEach((input) => {
+          const m = input.dataset.configMode;
+          const p = input.dataset.configParam;
+          const val = parseFloat(input.value);
+          if (!isNaN(val)) state.diffs[m][p] = val;
+        });
+        saveDiffsToStorage();
+        renderCalcTable();
+        showToast('Difference config saved!');
+      });
+
+      document.getElementById('btnRestoreDefaults').addEventListener('click', () => {
+        state.diffs = JSON.parse(JSON.stringify(DEFAULT_DIFFS));
+        saveDiffsToStorage();
+        renderConfigInputs();
+        renderCalcTable();
+        showToast('Default diffs restored');
+      });
+
+      // Diff Config Camera Upload
+      document.getElementById('diffCameraInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const targetMode = document.getElementById('diffScanTarget').value;
+        const reader = new FileReader();
+        reader.onload = (ev) => processDiffImageForOCR(ev.target.result, targetMode);
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      // History Actions
+      document.getElementById('btnExportCSV').addEventListener('click', exportHistoryCSV);
+      document.getElementById('btnClearHistory').addEventListener('click', () => {
+        state.history = [];
+        saveHistoryToStorage();
+        renderHistory();
+        showToast('History cleared');
+      });
+
+      // Bottom Nav Tabs
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Initial render
+      renderModeUI();
+      renderHistory();
+    });
+  </script>
+</body>
+</html>
