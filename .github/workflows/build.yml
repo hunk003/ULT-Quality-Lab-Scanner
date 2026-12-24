@@ -6,8 +6,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          unzip -o ULTScanner-Android.zip
-          cp index.html ULTScanner/app/src/main/assets/index.html
+          unzip -o ULTScanner-Android.zip -d work
+          cp index.html work/ULTScanner/app/src/main/assets/index.html
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -15,8 +15,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - run: gradle -p ULTScanner assembleDebug
+      - run: gradle -p work/ULTScanner assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: ULTScanner/app/build/outputs/apk/debug/app-debug.apk
+          path: work/ULTScanner/app/build/outputs/apk/debug/app-debug.apk
