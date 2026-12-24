@@ -252,37 +252,38 @@
       </div>
 
       <!-- Action Buttons Row -->
-      <div class="grid grid-cols-3 gap-2">
+      <div class="grid grid-cols-4 gap-2">
         <button
           id="btnSaveLog"
           type="button"
-          class="col-span-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-bold shadow-sm flex items-center justify-center space-x-2 transition-all"
+          class="col-span-2 py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-bold shadow-sm flex items-center justify-center space-x-1.5 transition-all"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
           </svg>
-          <span>Save to Log</span>
+          <span>Save</span>
         </button>
         <button
           id="btnCopyTable"
           type="button"
-          class="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-white text-xs font-bold shadow-sm flex items-center justify-center space-x-1.5 transition-all"
+          class="py-3 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-white text-xs font-bold shadow-sm flex items-center justify-center space-x-1 transition-all"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
           </svg>
           <span>Copy</span>
         </button>
+        <button
+          id="btnResetInputs"
+          type="button"
+          class="py-3 px-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 active:scale-[0.98] text-red-600 text-xs font-bold shadow-sm flex items-center justify-center space-x-1 transition-all"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+          <span>Clear</span>
+        </button>
       </div>
-
-      <!-- Reset Inputs Button -->
-      <button
-        id="btnResetInputs"
-        type="button"
-        class="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-700 transition-colors"
-      >
-        Clear Current Mean Values
-      </button>
     </section>
 
     <!-- ==================== TAB 2: DIFF CONFIG ==================== -->
@@ -340,16 +341,25 @@
             <span>Snap / Upload Diff Sheet</span>
           </label>
           <input id="diffCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
-          <p id="diffOcrStatus" class="hidden text-[11px] font-semibold text-blue-700 text-center"></p>
+          <p id="diffOcrStatus" class="hidden text-[11px] font-medium text-blue-700 text-center"></p>
         </div>
 
-        <button
-          id="btnSaveConfig"
-          type="button"
-          class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-sm active:scale-[0.98] transition-all"
-        >
-          Save Difference Config
-        </button>
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            id="btnSaveConfig"
+            type="button"
+            class="col-span-2 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-sm active:scale-[0.98] transition-all"
+          >
+            Save Difference Config
+          </button>
+          <button
+            id="btnClearConfig"
+            type="button"
+            class="py-3 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 text-xs font-bold shadow-sm active:scale-[0.98] transition-all"
+          >
+            Clear
+          </button>
+        </div>
       </div>
     </section>
 
@@ -423,16 +433,16 @@
   <!-- Application Logic -->
   <script>
     // =========================================================================
-    // Constants & Default Configuration
+    // Constants, Defaults & App State
     // =========================================================================
     const PARAMS = ['B', 'W', 'L', 'a', 'b', 'F'];
     const PARAM_LABELS = {
-      B: { code: 'B', name: 'R457 C' },
-      W: { code: 'W', name: 'CIE W D65' },
-      L: { code: 'L', name: 'L* C C/2' },
-      a: { code: 'a', name: 'a* C C/2' },
-      b: { code: 'b', name: 'b* C C/2' },
-      F: { code: 'F', name: 'Fluor C' }
+      B: 'R457 C',
+      W: 'CIE W D65',
+      L: 'L* C C/2',
+      a: 'a* C C/2',
+      b: 'b* C C/2',
+      F: 'R457 Fluor'
     };
 
     const DEFAULT_DIFFS = {
@@ -440,131 +450,55 @@
       B: { B: 1.26, W: 4.62, L: -0.06, a: 0.52, b: -1.19, F: 1.48 }
     };
 
-    // Pre-loaded history from the user's current session
-    const DEFAULT_HISTORY = [
-      {
-        id: 'seed-1',
-        pr: '22-DEC-PR-794',
-        mode: 'T',
-        timestamp: '12/23/26, 5:34 AM',
-        means: { B: 87.85, W: 128.07, L: 91.29, a: 2.70, b: -6.43, F: 6.49 },
-        diffs: { ...DEFAULT_DIFFS.T }
-      },
-      {
-        id: 'seed-2',
-        pr: 'Bottom',
-        mode: 'B',
-        timestamp: '12/23/26, 5:34 AM',
-        means: { B: 87.77, W: 129.04, L: 91.43, a: 2.76, b: -6.09, F: 7.76 },
-        diffs: { ...DEFAULT_DIFFS.B }
-      },
-      {
-        id: 'seed-3',
-        pr: '22-DEC-PR-793',
-        mode: 'T',
-        timestamp: '12/23/26, 5:02 AM',
-        means: { B: 87.92, W: 128.46, L: 91.26, a: 2.69, b: -6.54, F: 6.51 },
-        diffs: { ...DEFAULT_DIFFS.T }
-      },
-      {
-        id: 'seed-4',
-        pr: 'Bottom',
-        mode: 'B',
-        timestamp: '12/23/26, 6:05 AM',
-        means: { B: 87.71, W: 130.58, L: 91.18, a: 2.92, b: -6.54, F: 7.16 },
-        diffs: { ...DEFAULT_DIFFS.B }
-      },
-      {
-        id: 'seed-5',
-        pr: 'Top',
-        mode: 'T',
-        timestamp: '12/23/26, 6:04 AM',
-        means: { B: 87.77, W: 128.92, L: 91.18, a: 2.74, b: -6.55, F: 6.47 },
-        diffs: { ...DEFAULT_DIFFS.T }
-      }
-    ];
-
     const STORAGE_KEY_DIFFS = 'ult_lab_diffs_v1';
     const STORAGE_KEY_HISTORY = 'ult_lab_history_v1';
 
-    // =========================================================================
-    // Application State
-    // =========================================================================
-    let state = {
-      mode: 'T', // 'T' (Top) or 'B' (Bottom)
-      diffs: loadDiffs(),
+    let liveStream = null;
+    let toastTimer = null;
+
+    const state = {
+      mode: 'T',
       means: { B: '', W: '', L: '', a: '', b: '', F: '' },
-      history: loadHistory(),
-      stream: null
+      diffs: loadDiffsFromStorage(),
+      history: loadHistoryFromStorage()
     };
 
     // =========================================================================
-    // Storage Helpers
+    // Storage & Utility Helpers
     // =========================================================================
-    function loadDiffs() {
+    function loadDiffsFromStorage() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY_DIFFS);
         if (saved) return JSON.parse(saved);
-      } catch (e) {
-        console.error('Error loading diffs:', e);
-      }
+      } catch (e) {}
       return JSON.parse(JSON.stringify(DEFAULT_DIFFS));
     }
 
     function saveDiffsToStorage() {
       try {
         localStorage.setItem(STORAGE_KEY_DIFFS, JSON.stringify(state.diffs));
-      } catch (e) {
-        console.error('Error saving diffs:', e);
-      }
+      } catch (e) {}
     }
 
-    function loadHistory() {
+    function loadHistoryFromStorage() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY_HISTORY);
         if (saved) return JSON.parse(saved);
-      } catch (e) {
-        console.error('Error loading history:', e);
-      }
-      return JSON.parse(JSON.stringify(DEFAULT_HISTORY));
+      } catch (e) {}
+      return [];
     }
 
     function saveHistoryToStorage() {
       try {
         localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(state.history));
-      } catch (e) {
-        console.error('Error saving history:', e);
-      }
-    }
-
-    // =========================================================================
-    // Spec Evaluation Helper
-    // =========================================================================
-    function getSpecClass(param, finalVal) {
-      if (finalVal === null || isNaN(finalVal)) return 'text-slate-400';
-      if (param === 'B') {
-        return finalVal >= 88.0
-          ? 'bg-emerald-100 text-emerald-800'
-          : 'bg-red-100 text-red-800';
-      }
-      if (param === 'a') {
-        return finalVal >= 2.8 && finalVal <= 3.3
-          ? 'bg-emerald-100 text-emerald-800'
-          : 'bg-red-100 text-red-800';
-      }
-      if (param === 'b') {
-        return finalVal >= -8.0 && finalVal <= -7.0
-          ? 'bg-emerald-100 text-emerald-800'
-          : 'bg-red-100 text-red-800';
-      }
-      return 'text-slate-900';
+      } catch (e) {}
     }
 
     function formatNowTimestamp() {
       const now = new Date();
       return now.toLocaleString('en-US', {
-        month: 'numeric',
-        day: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
         year: '2-digit',
         hour: 'numeric',
         minute: '2-digit',
@@ -572,133 +506,131 @@
       });
     }
 
-    // =========================================================================
-    // Toast Notification
-    // =========================================================================
-    let toastTimer = null;
     function showToast(msg) {
       const toast = document.getElementById('toast');
+      if (!toast) return;
       toast.textContent = msg;
       toast.classList.remove('hidden');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         toast.classList.add('hidden');
-      }, 2500);
+      }, 2400);
+    }
+
+    function isParamInSpec(param, finalVal) {
+      if (isNaN(finalVal)) return null;
+      if (param === 'B') return finalVal >= 88.0;
+      if (param === 'a') return finalVal >= 2.8 && finalVal <= 3.3;
+      if (param === 'b') return finalVal >= -8.0 && finalVal <= -7.0;
+      return null;
     }
 
     // =========================================================================
-    // Rendering Functions
+    // UI Rendering Functions
     // =========================================================================
     function renderModeUI() {
+      const isTop = state.mode === 'T';
       const btnTop = document.getElementById('btnModeTop');
-      const btnBot = document.getElementById('btnModeBottom');
+      const btnBottom = document.getElementById('btnModeBottom');
       const badge = document.getElementById('headerModeBadge');
 
-      if (state.mode === 'T') {
-        btnTop.className = 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 bg-blue-600 text-white shadow-sm';
-        btnTop.querySelector('span').className = 'w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs font-extrabold';
-        btnBot.className = 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 text-slate-600 hover:bg-slate-100';
-        btnBot.querySelector('span').className = 'w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-extrabold';
-        badge.textContent = 'TOP (T)';
-        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-blue-500/20 text-blue-300 border border-blue-400/30';
-      } else {
-        btnBot.className = 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 bg-indigo-600 text-white shadow-sm';
-        btnBot.querySelector('span').className = 'w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-xs font-extrabold';
-        btnTop.className = 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 text-slate-600 hover:bg-slate-100';
-        btnTop.querySelector('span').className = 'w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-extrabold';
-        badge.textContent = 'BOTTOM (B)';
-        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-indigo-500/20 text-indigo-300 border border-indigo-400/30';
-      }
+      btnTop.className = isTop
+        ? 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 bg-blue-600 text-white shadow-sm'
+        : 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 text-slate-600 hover:bg-slate-100';
+      btnBottom.className = !isTop
+        ? 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 bg-indigo-600 text-white shadow-sm'
+        : 'py-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center space-x-2 text-slate-600 hover:bg-slate-100';
 
+      badge.textContent = isTop ? 'TOP (T)' : 'BOTTOM (B)';
       renderCalcTable();
     }
 
     function renderCalcTable() {
       const tbody = document.getElementById('calcTableBody');
-      tbody.innerHTML = '';
       const activeDiffs = state.diffs[state.mode];
+      tbody.innerHTML = '';
 
       PARAMS.forEach((p) => {
-        const meanRaw = state.means[p];
-        const meanNum = parseFloat(meanRaw);
+        const meanVal = state.means[p];
+        const meanNum = parseFloat(meanVal);
         const diffNum = parseFloat(activeDiffs[p]);
-        const hasMean = meanRaw !== '' && !isNaN(meanNum);
-        const finalNum = hasMean ? meanNum + diffNum : null;
-        const specClass = getSpecClass(p, finalNum);
+        const hasMean = meanVal !== '' && !isNaN(meanNum);
+        const finalNum = hasMean ? meanNum + diffNum : NaN;
+        const specOk = isParamInSpec(p, finalNum);
+
+        let finalClass = 'text-slate-400';
+        if (hasMean) {
+          if (specOk === true) finalClass = 'text-emerald-700 bg-emerald-50';
+          else if (specOk === false) finalClass = 'text-red-700 bg-red-50';
+          else finalClass = 'text-slate-900';
+        }
 
         const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/70';
         tr.innerHTML = `
-          <td class="py-2.5 px-3">
-            <div class="font-extrabold text-slate-900 text-sm">${p}</div>
-            <div class="text-[10px] text-slate-400 font-medium">${PARAM_LABELS[p].name}</div>
+          <td class="py-2 px-3 text-left">
+            <div class="font-bold text-slate-900 text-sm leading-tight">${p}</div>
+            <div class="text-[10px] text-slate-400 font-medium">${PARAM_LABELS[p]}</div>
           </td>
           <td class="py-2 px-2 text-center">
             <input
               type="number"
               step="0.01"
-              inputmode="decimal"
               data-param="${p}"
-              value="${meanRaw}"
+              value="${meanVal}"
               placeholder="0.00"
-              class="mean-input w-20 text-center py-1.5 px-1.5 text-sm font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+              class="mean-input w-20 text-center py-1.5 px-2 text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
             />
           </td>
-          <td class="py-2.5 px-2 text-center font-semibold text-xs text-slate-500">
-            ${diffNum > 0 ? '+' : ''}${diffNum.toFixed(2)}
+          <td class="py-2 px-2 text-center text-xs font-semibold text-slate-500">
+            ${diffNum >= 0 ? '+' : ''}${diffNum.toFixed(2)}
           </td>
-          <td class="py-2.5 px-3 text-right">
-            <span id="final-${p}" class="inline-block min-w-[66px] text-center py-1 px-2 rounded-lg font-extrabold text-sm ${specClass}">
-              ${finalNum !== null ? finalNum.toFixed(2) : '--'}
+          <td class="py-2 px-3 text-right">
+            <span class="inline-block min-w-[64px] text-center py-1 px-2 rounded-lg text-sm font-extrabold ${finalClass}">
+              ${hasMean ? finalNum.toFixed(2) : '--'}
             </span>
           </td>
         `;
         tbody.appendChild(tr);
       });
 
-      // Attach listeners for instant recalculation without losing focus
-      document.querySelectorAll('.mean-input').forEach((input) => {
+      tbody.querySelectorAll('.mean-input').forEach((input) => {
         input.addEventListener('input', (e) => {
+          state.means[e.target.dataset.param] = e.target.value;
+          const row = e.target.closest('tr');
           const p = e.target.dataset.param;
-          state.means[p] = e.target.value;
-          updateSingleFinalCell(p);
+          const meanNum = parseFloat(e.target.value);
+          const diffNum = parseFloat(state.diffs[state.mode][p]);
+          const span = row.querySelector('td:last-child span');
+          if (!isNaN(meanNum)) {
+            const finalNum = meanNum + diffNum;
+            const specOk = isParamInSpec(p, finalNum);
+            span.textContent = finalNum.toFixed(2);
+            span.className = 'inline-block min-w-[64px] text-center py-1 px-2 rounded-lg text-sm font-extrabold ' +
+              (specOk === true ? 'text-emerald-700 bg-emerald-50' : specOk === false ? 'text-red-700 bg-red-50' : 'text-slate-900');
+          } else {
+            span.textContent = '--';
+            span.className = 'inline-block min-w-[64px] text-center py-1 px-2 rounded-lg text-sm font-extrabold text-slate-400';
+          }
         });
       });
     }
 
-    function updateSingleFinalCell(p) {
-      const meanRaw = state.means[p];
-      const meanNum = parseFloat(meanRaw);
-      const diffNum = parseFloat(state.diffs[state.mode][p]);
-      const finalEl = document.getElementById(`final-${p}`);
-      if (!finalEl) return;
-
-      if (meanRaw !== '' && !isNaN(meanNum)) {
-        const finalNum = meanNum + diffNum;
-        finalEl.textContent = finalNum.toFixed(2);
-        finalEl.className = `inline-block min-w-[66px] text-center py-1 px-2 rounded-lg font-extrabold text-sm ${getSpecClass(p, finalNum)}`;
-      } else {
-        finalEl.textContent = '--';
-        finalEl.className = 'inline-block min-w-[66px] text-center py-1 px-2 rounded-lg font-extrabold text-sm text-slate-400';
-      }
-    }
-
     function renderConfigInputs() {
-      const renderGroup = (containerId, modeKey) => {
+      const renderGroup = (containerId, mode) => {
         const container = document.getElementById(containerId);
         container.innerHTML = '';
         PARAMS.forEach((p) => {
-          const val = state.diffs[modeKey][p];
           const div = document.createElement('div');
           div.innerHTML = `
-            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">${p} Diff</label>
+            <label class="block text-[10px] font-bold text-slate-600 mb-1">${p}</label>
             <input
               type="number"
               step="0.01"
-              inputmode="decimal"
-              data-config-mode="${modeKey}"
+              data-config-mode="${mode}"
               data-config-param="${p}"
-              value="${val}"
-              class="config-input w-full py-2 px-2 text-xs font-bold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-center"
+              value="${state.diffs[mode][p]}"
+              class="config-input w-full py-1.5 px-2 text-xs font-bold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-center"
             />
           `;
           container.appendChild(div);
@@ -712,143 +644,127 @@
       const list = document.getElementById('historyList');
       const countEl = document.getElementById('historyCount');
       countEl.textContent = state.history.length;
-      list.innerHTML = '';
 
       if (state.history.length === 0) {
         list.innerHTML = `
-          <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 text-slate-400 text-xs font-medium">
-            No history entries yet. Save a scan from the Scanner tab!
+          <div class="bg-white rounded-2xl p-8 text-center border border-slate-200">
+            <p class="text-sm font-semibold text-slate-500">No saved entries yet</p>
+            <p class="text-xs text-slate-400 mt-1">Scan or enter values and tap Save</p>
           </div>
         `;
         return;
       }
 
-      state.history.forEach((entry) => {
-        const isTop = entry.mode === 'T';
-        const badgeClass = isTop
-          ? 'bg-blue-100 text-blue-800 border-blue-200'
-          : 'bg-indigo-100 text-indigo-800 border-indigo-200';
-
-        const gridCells = PARAMS.map((p) => {
-          const mean = Number(entry.means[p]);
-          const diff = Number(entry.diffs[p]);
-          const fin = mean + diff;
-          const specClass = getSpecClass(p, fin);
-          return `
-            <div class="rounded-lg p-1.5 text-center border border-slate-100 ${specClass.includes('bg-') ? specClass : 'bg-slate-50'}">
-              <div class="text-[10px] font-bold opacity-75">${p}</div>
-              <div class="text-xs font-extrabold">${fin.toFixed(2)}</div>
-              <div class="text-[9px] opacity-70">(${mean.toFixed(2)})</div>
-            </div>
-          `;
+      list.innerHTML = state.history.map((entry) => {
+        const badgeCls = entry.mode === 'T'
+          ? 'bg-blue-100 text-blue-700'
+          : 'bg-indigo-100 text-indigo-700';
+        const cells = PARAMS.map((p) => {
+          const fin = (Number(entry.means[p]) + Number(entry.diffs[p])).toFixed(2);
+          return `<div class="bg-slate-50 rounded-lg py-1 px-1 text-center border border-slate-100">
+            <div class="text-[9px] font-bold text-slate-400">${p}</div>
+            <div class="text-[11px] font-extrabold text-slate-800">${fin}</div>
+          </div>`;
         }).join('');
-
-        const card = document.createElement('div');
-        card.className = 'bg-white rounded-2xl p-3 shadow-sm border border-slate-200 space-y-2.5';
-        card.innerHTML = `
-          <div class="flex items-start justify-between">
-            <div>
+        return `
+          <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
               <div class="flex items-center space-x-2">
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${badgeClass}">
-                  ${isTop ? 'TOP (T)' : 'BOTTOM (B)'}
-                </span>
-                <span class="text-sm font-bold text-slate-900">${entry.pr || 'Unlabeled'}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeCls}">${entry.mode}</span>
+                <span class="text-xs font-bold text-slate-900">${entry.pr}</span>
               </div>
-              <p class="text-[11px] text-slate-500 mt-0.5">${entry.timestamp || ''}</p>
+              <span class="text-[10px] font-medium text-slate-400">${entry.timestamp}</span>
             </div>
-            <button data-delete-id="${entry.id}" class="btn-delete-entry p-1.5 text-slate-400 hover:text-red-500 rounded-lg" title="Delete entry">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </button>
-          </div>
-          <div class="grid grid-cols-6 gap-1">
-            ${gridCells}
+            <div class="grid grid-cols-6 gap-1">${cells}</div>
           </div>
         `;
-        list.appendChild(card);
-      });
-
-      document.querySelectorAll('.btn-delete-entry').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          const id = e.currentTarget.dataset.deleteId;
-          state.history = state.history.filter((item) => item.id !== id);
-          saveHistoryToStorage();
-          renderHistory();
-          showToast('Entry deleted');
-        });
-      });
+      }).join('');
     }
 
     // =========================================================================
-    // Camera Access (Live Video + File Upload)
+    // Live Camera Controls
     // =========================================================================
-    async function startLiveCamera(isAutoStart = false) {
-      const container = document.getElementById('liveCameraContainer');
-      const video = document.getElementById('cameraVideo');
+    async function startLiveCamera(isAuto = false) {
       const badge = document.getElementById('cameraPermissionBadge');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (!isAuto) showToast('Use Snap / Upload button on this device');
+        if (badge) badge.textContent = 'Tap Snap / Upload';
+        return;
+      }
       try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          if (!isAutoStart) showToast('Live camera not supported. Use Snap / Upload.');
-          return;
-        }
-        state.stream = await navigator.mediaDevices.getUserMedia({
+        stopLiveCamera();
+        const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' } },
           audio: false
         });
-        video.srcObject = state.stream;
-        container.classList.remove('hidden');
-        if (badge) {
-          badge.textContent = 'Camera Active';
-          badge.className = 'text-[11px] font-medium text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full';
-        }
+        liveStream = stream;
+        const video = document.getElementById('cameraVideo');
+        video.srcObject = stream;
+        document.getElementById('liveCameraContainer').classList.remove('hidden');
+        if (badge) badge.textContent = 'Camera Active';
       } catch (err) {
-        // Gracefully handle permission denial or blocked iframe camera access
-        console.warn('Live camera unavailable:', err.name || err.message);
-        if (badge) {
-          badge.textContent = 'Tap Snap / Upload';
-          badge.className = 'text-[11px] font-medium text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full';
-        }
-        if (!isAutoStart) {
-          showToast('Live camera blocked. Opening Snap / Upload instead.');
-          const fileInput = document.getElementById('cameraFileInput');
-          if (fileInput) {
-            fileInput.click();
-          }
-        }
+        console.warn('Live camera unavailable:', err.message);
+        if (badge) badge.textContent = 'Tap Snap / Upload';
+        if (!isAuto) showToast('Camera blocked. Use Snap / Upload.');
       }
     }
 
     function stopLiveCamera() {
+      if (liveStream) {
+        liveStream.getTracks().forEach((t) => t.stop());
+        liveStream = null;
+      }
       const container = document.getElementById('liveCameraContainer');
-      const video = document.getElementById('cameraVideo');
-      const badge = document.getElementById('cameraPermissionBadge');
-      if (state.stream) {
-        state.stream.getTracks().forEach((t) => t.stop());
-        state.stream = null;
-      }
-      video.srcObject = null;
-      container.classList.add('hidden');
-      if (badge) {
-        badge.textContent = 'Tesseract.js Ready';
-        badge.className = 'text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full';
-      }
+      if (container) container.classList.add('hidden');
     }
 
     function captureVideoFrame() {
       const video = document.getElementById('cameraVideo');
       const canvas = document.getElementById('captureCanvas');
-      if (!video.videoWidth) {
-        showToast('Camera is still loading...');
+      if (!video || !video.videoWidth) {
+        showToast('Camera not ready yet');
         return;
       }
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      const dataUrl = canvas.toDataURL('image/png');
       stopLiveCamera();
       processImageForOCR(dataUrl);
+    }
+
+    // =========================================================================
+    // Image Preprocessing for Better OCR Accuracy
+    // =========================================================================
+    function preprocessImageForOCR(imageSource) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxWidth = 1800;
+          const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const d = imgData.data;
+          // Convert to high-contrast grayscale to sharpen printed/screen text
+          for (let i = 0; i < d.length; i += 4) {
+            const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const contrast = 1.65;
+            const adjusted = Math.max(0, Math.min(255, (gray - 128) * contrast + 128));
+            d[i] = d[i + 1] = d[i + 2] = adjusted;
+          }
+          ctx.putImageData(imgData, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => resolve(imageSource);
+        img.src = imageSource;
+      });
     }
 
     // =========================================================================
@@ -866,13 +782,14 @@
       previewImg.src = imageSource;
       previewContainer.classList.remove('hidden');
       progressContainer.classList.remove('hidden');
-      statusLabel.textContent = 'Scanning image...';
-      progressBar.style.width = '5%';
-      progressPercent.textContent = '5%';
-      progressText.textContent = 'Loading OCR engine...';
+      statusLabel.textContent = 'Enhancing & scanning image...';
+      progressBar.style.width = '10%';
+      progressPercent.textContent = '10%';
+      progressText.textContent = 'Sharpening image for OCR...';
 
       try {
-        const result = await Tesseract.recognize(imageSource, 'eng', {
+        const processedImg = await preprocessImageForOCR(imageSource);
+        const result = await Tesseract.recognize(processedImg, 'eng', {
           logger: (m) => {
             if (m.status === 'recognizing text') {
               const pct = Math.round(m.progress * 100);
@@ -903,12 +820,16 @@
     }
 
     function parseABBAutolineText(text) {
-      const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+      const cleanedText = text
+        .replace(/[,]/g, '.')
+        .replace(/(\d)\s*\.\s*(\d)/g, '$1.$2');
+      const lines = cleanedText.split('\n').map((l) => l.trim()).filter(Boolean);
       let foundCount = 0;
 
-      // Helper to extract the Mean value from a line (usually 2nd number if Latest & Mean exist, else 1st)
+      // Helper to extract the Mean value from a line (usually 2nd decimal if Latest & Mean exist, else 1st)
       const extractMeanFromLine = (line) => {
-        const nums = line.match(/-?\d+\.\d{1,3}/g);
+        const fixed = line.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1');
+        const nums = fixed.match(/-?\d+\.\d{1,3}/g);
         if (!nums || nums.length === 0) return null;
         if (nums.length >= 2) return nums[1];
         return nums[0];
@@ -929,32 +850,32 @@
       lines.forEach((line) => {
         const upper = line.toUpperCase();
         // L* C C/2 -> L
-        if (/\bL\*?\s*C\s*C\/?2/i.test(upper) || (upper.includes('L*') && upper.includes('C/2'))) {
+        if (/\bL\*?\s*C\s*C\/?2/i.test(upper) || (upper.includes('L*') && upper.includes('C/2')) || /\bL\s*C\/2/.test(upper)) {
           const val = extractMeanFromLine(line);
           if (val !== null) { state.means.L = val; foundCount++; }
         }
         // a* C C/2 -> a
-        else if (/\ba\*?\s*C\s*C\/?2/i.test(upper) || (upper.includes('A*') && upper.includes('C/2'))) {
+        else if (/\ba\*?\s*C\s*C\/?2/i.test(upper) || (upper.includes('A*') && upper.includes('C/2')) || /\bA\s*C\/2/.test(upper)) {
           const val = extractMeanFromLine(line);
           if (val !== null) { state.means.a = val; foundCount++; }
         }
         // b* C C/2 -> b
-        else if (/\bb\*?\s*C\s*C\/?2/i.test(upper) || (upper.includes('B*') && upper.includes('C/2'))) {
+        else if (/\bb\*?\s*C\s*C\/?2/i.test(upper) || (upper.includes('B*') && upper.includes('C/2')) || /\bB\s*C\/2/.test(upper)) {
           const val = extractMeanFromLine(line);
           if (val !== null) { state.means.b = val; foundCount++; }
         }
         // CIE W D65 D65/10 -> W
-        else if (upper.includes('D65') && upper.includes('W')) {
+        else if (upper.includes('D65') || (upper.includes('CIE') && upper.includes('W'))) {
           const val = extractMeanFromLine(line);
           if (val !== null) { state.means.W = val; foundCount++; }
         }
         // R457 Fluor C -> F
-        else if (upper.includes('FLUOR')) {
+        else if (upper.includes('FLUOR') || upper.includes('FLOUR')) {
           const val = extractMeanFromLine(line);
           if (val !== null) { state.means.F = val; foundCount++; }
         }
         // R457 C -> B
-        else if (upper.includes('R457') && !upper.includes('FLUOR')) {
+        else if ((upper.includes('R457') || upper.includes('R45')) && !upper.includes('FLUOR') && !upper.includes('FLOUR')) {
           const val = extractMeanFromLine(line);
           if (val !== null) { state.means.B = val; foundCount++; }
         }
@@ -968,10 +889,11 @@
     async function processDiffImageForOCR(imageSource, targetMode) {
       const statusEl = document.getElementById('diffOcrStatus');
       statusEl.classList.remove('hidden');
-      statusEl.textContent = 'Reading diff values...';
+      statusEl.textContent = 'Enhancing & reading diff values...';
 
       try {
-        const result = await Tesseract.recognize(imageSource, 'eng', {
+        const processedImg = await preprocessImageForOCR(imageSource);
+        const result = await Tesseract.recognize(processedImg, 'eng', {
           logger: (m) => {
             if (m.status === 'recognizing text') {
               statusEl.textContent = `Scanning diff sheet... ${Math.round(m.progress * 100)}%`;
@@ -1216,6 +1138,18 @@
         renderConfigInputs();
         renderCalcTable();
         showToast('Default diffs restored');
+      });
+
+      document.getElementById('btnClearConfig').addEventListener('click', () => {
+        document.querySelectorAll('.config-input').forEach((input) => {
+          input.value = '0';
+          const m = input.dataset.configMode;
+          const p = input.dataset.configParam;
+          state.diffs[m][p] = 0;
+        });
+        saveDiffsToStorage();
+        renderCalcTable();
+        showToast('Diff values cleared to 0');
       });
 
       // Diff Config Camera Upload
